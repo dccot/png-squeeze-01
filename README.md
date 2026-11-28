@@ -49,9 +49,15 @@ any machine and the output never depends on the clock.
 
 ## Local result
 
-On the kit's practice set: **727,924 points** (house baseline fixed-paeth:
+On the kit's practice set: **726,228 points** (house baseline fixed-paeth:
 420,399; the kit's scale compressor: 666,661), all 8 instances exact,
-~44 s for the set on one core.
+~31 s for the set on one local core. (The first submitted revision ran
+the deflater harder — longer chains, more re-parse passes, level-9
+screening — and scored 727,924 locally in ~44 s, but that timed out in
+the grader's sandbox; the shipped configuration trades 0.2% of score
+for a 1.9x time margin: pruned DP candidate lengths, a convergence
+stop on the re-parse passes, shorter chains on the largest streams,
+and level-6 screening.)
 
 ## Files
 

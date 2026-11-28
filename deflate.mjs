@@ -204,15 +204,18 @@ function matchesEverywhere(data, mLen, mDist, head, prev) {
   }
 }
 
-// Match lengths the DP evaluates: every length up to 40, then only the
-// length-code boundaries, multiples of 16, and 258 (plus the position's own
-// maximum, handled separately). Precomputed once — testing the sampling
-// predicate per length inside the DP cost 70% of the deflater's runtime.
+// Match lengths the DP evaluates: every length up to 24, then only the
+// length-code boundaries, multiples of 32, and 258 (plus the position's
+// own maximum, handled separately). Precomputed once — testing the
+// sampling predicate per length inside the DP cost 70% of the deflater's
+// runtime; the pruned set (24 / boundaries / 32-multiples in place of
+// 40 / 16-multiples) costs a few dozen bytes per stream and buys back
+// ~15% of the DP's time.
 const DP_LENGTHS = (() => {
   const s = new Set();
-  for (let l = 3; l <= 40; l++) s.add(l);
-  for (const b of LEN_BASE) if (b > 40 && b <= 258) s.add(b);
-  for (let l = 48; l <= 256; l += 16) s.add(l);
+  for (let l = 3; l <= 24; l++) s.add(l);
+  for (const b of LEN_BASE) if (b > 24 && b <= 258) s.add(b);
+  for (let l = 48; l <= 256; l += 32) s.add(l);
   s.add(258);
   return [...s].sort((a, b) => a - b);
 })();
@@ -600,8 +603,13 @@ export function deflateZlib(data, opts = {}) {
     }
     const b = exactBits(next);
     if (b < bestBits) {
+      // Convergence stop: once a pass buys less than 0.1% of the best
+      // bit count, later passes buy less still (the gains shrink
+      // geometrically) — stop and keep the seconds.
+      const stalled = it >= 2 && bestBits - b < bestBits * 0.001;
       bestBits = b;
       bestTokens = next;
+      if (stalled) break;
     }
     tokens = next;
     if (same) break;
